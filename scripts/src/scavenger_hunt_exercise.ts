@@ -1,7 +1,7 @@
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import keyPairJson from "../keypair.json" with { type: "json" };
 import { SuiGrpcClient } from "@mysten/sui/grpc";
-
+import { Transaction, Inputs } from "@mysten/sui/transactions";
 /**
  *
  * Global variables
@@ -32,57 +32,31 @@ const suiClient = new SuiGrpcClient({
  * - https://sdk.mystenlabs.com/typescript/transaction-building/basics#transactions
  */
 const main = async () => {
-  /**
-   * Task 1:
-   *
-   * Create a new Transaction instance from the @mysten/sui/transactions module.
-   */
+  const tx = new Transaction();
 
-  /**
-   * Task 2:
-   *
-   * Create a new key using the `key::new` function.
-   */
+  const key = tx.moveCall({
+    target: `${PACKAGE_ID}::key::new`,
+  });
 
-  /**
-   * Task 3:
-   *
-   * Set the key code correctly using the `key::set_code` function.
-   */
+  tx.moveCall({
+    target: `${PACKAGE_ID}::key::set_code`,
+    arguments: [key, tx.pure.u64(745223)],
+  });
 
-  /**
-   * Task 4:
-   *
-   * Use the key to withdraw the `SUI` coin from the vault using the `vault::withdraw` function.
-   */
-  
+  const coin = tx.moveCall({
+    target: `${PACKAGE_ID}::vault::withdraw`,
+    typeArguments: ["0x2::sui::SUI"],
+    arguments: [tx.object(VAULT_ID), key],
+  });
 
-  /**
-   * Task 5:
-   *
-   * Transfer the `SUI` coin to your account.
-   */
+  tx.transferObjects([coin], keypair.getPublicKey().toSuiAddress());
 
+  const result = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: tx,
+  });
 
-  /**
-   * Task 6:
-   *
-   * Sign and execute the transaction using the SuiClient instance created above.
-   *
-   * Print the result to the console.
-   *
-   * Resources:
-   * - Observing transaction results: https://sdk.mystenlabs.com/typescript/transaction-building/basics#observing-the-results-of-a-transaction
-   */
-
-
-  /**
-   * Task 7: Run the script with the command below and ensure it works!
-   * 
-   * pnpm scavenger-hunt
-   * 
-   * Verify the transaction on the Sui Explorer: https://suiscan.xyz/testnet/home
-   */
+  console.log("Transaction result:", result);
 };
 
 main();

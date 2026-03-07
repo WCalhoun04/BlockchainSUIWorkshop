@@ -1,6 +1,7 @@
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import keyPairJson from "../keypair.json" with { type: "json" };
+import { Transaction, Inputs } from '@mysten/sui/transactions';
 
 /**
  *
@@ -37,6 +38,7 @@ const main = async () => {
    *
    * Create a new Transaction instance from the @mysten/sui/transactions module.
    */
+  const tx = new Transaction();
 
   /**
    * Task 2:
@@ -48,20 +50,29 @@ const main = async () => {
    * Resources:
    * - SplitCoins: https://sdk.mystenlabs.com/typescript/transaction-building/basics
    */
-
+  const [coin] = tx.splitCoins(tx.gas, [10]);
   /**
    * Task 3:
    *
    * Execute the call to the `counter::increment` function to the transaction instance.
-   *
-   * The target should be in the format {package address}::{module name}::{function name}. The
-   * package address is provided above. The module name is `counter` and the function name is
-   * `increment`.
-   *
-   * Resources:
-   * - Object inputs: https://sdk.mystenlabs.com/typescript/transaction-building/basics#object-references
+   * The Counter is a shared object, so we must pass it as SharedObjectRef with initialSharedVersion.
    */
+  const obj = await suiClient.getObject({ objectId: COUNTER_OBJECT_ID });
+  const owner = obj.object?.owner;
+  if (owner?.$kind !== 'Shared') {
+    throw new Error(`not shared`);
+  }
+  const initialSharedVersion = owner.Shared.initialSharedVersion;
+  const counterRef = Inputs.SharedObjectRef({
+    objectId: COUNTER_OBJECT_ID,
+    mutable: true,
+    initialSharedVersion,
+  });
 
+  tx.moveCall({
+    target: `${PACKAGE_ID}::counter::increment`,
+    arguments: [tx.object(counterRef), coin],
+  });
   /**
    * Task 4:
    *
@@ -72,6 +83,12 @@ const main = async () => {
    * Resources:
    * - Observing transaction results: https://sdk.mystenlabs.com/typescript/transaction-building/basics#observing-the-results-of-a-transaction
    */
+  const result = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: tx,
+  });
+
+  console.log(result);
 
   /**
    * Task 5: Run the script with the command below and ensure it works!
